@@ -130,6 +130,10 @@ func (service domainAvailabilityServiceOp) Get(
 		}
 	}
 
+	if respErr := checkResponse(resp.Response); respErr != nil {
+		return nil, resp, respErr
+	}
+
 	return &domainAvailabilityResp.DomainAvailabilityResponse, resp, nil
 }
 
