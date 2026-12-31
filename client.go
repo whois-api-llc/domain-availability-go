@@ -2,15 +2,17 @@ package domainavailability
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 const (
-	libraryVersion = "1.1.0"
+	libraryVersion = "1.1.1"
 	userAgent      = "domain-availability-go/" + libraryVersion
 	mediaType      = "application/json"
 )
@@ -111,7 +113,7 @@ func (c *Client) Do(ctx context.Context, req *http.Request, v io.Writer) (respon
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("cannot execute request: %w", err)
+		return nil, fmt.Errorf("cannot execute request: %w", hideKey(err))
 	}
 
 	defer func() {
@@ -126,6 +128,21 @@ func (c *Client) Do(ctx context.Context, req *http.Request, v io.Writer) (respon
 	}
 
 	return resp, err
+}
+
+// hideKey cuts the query, which has the API key, off the address in an error of net/http: programs log errors.
+func hideKey(err error) error {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		if i := strings.IndexAny(urlErr.URL, "?#"); i >= 0 {
+			urlErr.URL = urlErr.URL[:i]
+		}
+		// Go can't read the address of a redirect, and repeats all of it.
+		if text := "failed to parse Location header"; strings.HasPrefix(fmt.Sprint(urlErr.Err), text) {
+			urlErr.Err = errors.New(text)
+		}
+	}
+	return err
 }
 
 // ErrorResponse is returned when the response status code is not 2xx.
